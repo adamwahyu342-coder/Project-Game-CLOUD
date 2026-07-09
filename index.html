@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <title>Game Gunting Batu Kertas - Room Mode</title>
+    <style>
+        body { 
+            font-family: 'Poppins', sans-serif; 
+            background: #0f0f1a; 
+            color: white; margin: 0; display: flex; justify-content: center; align-items: center; height: 100vh; overflow: hidden;
+            position: relative;
+        }
+
+        /* 🌌 BACKGROUND CANVAS 3D PARTIKEL */
+        #bg-canvas {
+            position: absolute; top: 0; left: 0; width: 100vw; height: 100vh; z-index: 1; pointer-events: none;
+        }
+
+        .container { 
+            position: relative; z-index: 10;
+            background: rgba(255, 255, 255, 0.03); backdrop-filter: blur(20px); padding: 40px; border-radius: 20px; border: 1px solid rgba(255, 255, 255, 0.08); box-shadow: 0 15px 35px rgba(0,0,0,0.7); text-align: center; min-width: 380px;
+        }
+        h2 { font-size: 28px; margin-bottom: 20px; letter-spacing: 2px; text-transform: uppercase; color: #00d2ff; text-shadow: 0 0 10px rgba(0,210,255,0.3); }
+        .timer { font-size: 60px; color: #ff7675; font-weight: 800; margin: 20px 0; text-shadow: 0 0 20px rgba(255, 118, 117, 0.5); animation: pulse 1s infinite; }
+        @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.05); } 100% { transform: scale(1); } }
+        input { padding: 15px; margin: 10px 0; border-radius: 8px; border: none; width: 85%; background: rgba(255,255,255,0.08); color: white; outline: none; border: 1px solid rgba(255,255,255,0.1); }
+        input:focus { border-color: #00d2ff; }
+        .btn-login { width: 93%; background: linear-gradient(45deg, #00b894, #00ecc6); color: white; padding: 15px; border-radius: 8px; border: none; font-weight: bold; cursor: pointer; margin-top: 10px; box-shadow: 0 5px 15px rgba(0, 184, 148, 0.3); }
+        
+        /* 🕹️ TOMBOL SENJATA SUWIT */
+        .btn-group { display: flex; justify-content: center; gap: 15px; margin-top: 25px; }
+        .btn-game { background: linear-gradient(45deg, #0984e3, #00d2ff); color: white; padding: 20px; border: none; border-radius: 15px; cursor: pointer; font-size: 28px; width: 85px; height: 85px; transition: 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+        .btn-game:hover { transform: translateY(-10px) rotate(5deg); box-shadow: 0 10px 20px #00d2ff99; }
+        #status { margin-top: 30px; font-weight: bold; color: #f1c40f; }
+        .hidden { display: none !important; }
+        .btn-logout { background: #ff7675; color: white; border: none; padding: 5px 10px; border-radius: 5px; cursor: pointer; text-decoration: none; font-size: 12px; }
+
+        /* 📊 PAPAN SKOR KANAN ATAS */
+        .scoreboard {
+            position: absolute; top: 20px; right: 20px; z-index: 20;
+            background: rgba(0, 0, 0, 0.7); padding: 15px 25px; border-radius: 12px;
+            border: 2px solid #f1c40f; text-align: left; min-width: 160px;
+            box-shadow: 0 0 15px rgba(241, 196, 15, 0.3);
+        }
+        .scoreboard h4 { margin: 0 0 8px 0; color: #f1c40f; text-transform: uppercase; font-size: 14px; letter-spacing: 1px; border-bottom: 1px solid rgba(255,255,255,0.2); padding-bottom: 3px; }
+        .scoreboard p { margin: 5px 0; font-size: 15px; font-weight: bold; }
+
+        /* 🎬 POPUP MODAL TENGAH */
+        .game-popup {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: rgba(0,0,0,0.85); display: flex; justify-content: center; align-items: center;
+            z-index: 999; opacity: 0; pointer-events: none; transition: opacity 0.3s ease;
+        }
+        .game-popup.show { opacity: 1; pointer-events: auto; }
+        .popup-box {
+            background: #2d3436; border: 3px solid #00d2ff; padding: 40px; border-radius: 20px;
+            text-align: center; box-shadow: 0 0 30px rgba(0, 210, 255, 0.5);
+            transform: scale(0.7); transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .game-popup.show .popup-box { transform: scale(1); }
+        .popup-box h3 { font-size: 28px; color: #00d2ff; margin: 0 0 15px 0; text-transform: uppercase; }
+        .popup-box p { font-size: 18px; line-height: 1.6; margin-bottom: 25px; color: white; }
+        .btn-close-popup { background: #00b894; color: white; border: none; padding: 12px 30px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 16px; }
+
+        /* ⚔️ SCREEN ANIMASI VERSUS (VS) FULL SCREEN */
+        .vs-screen {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: linear-gradient(135deg, #2ecc71 50%, #9b59b6 50%);
+            z-index: 500; display: flex; justify-content: space-between; align-items: center;
+            opacity: 0; pointer-events: none; transition: opacity 0.3s ease;
+            overflow: hidden;
+        }
+        .vs-screen.active { opacity: 1; pointer-events: auto; }
+
+        .vs-fighter-name {
+            position: absolute; top: 40px; font-size: 32px; font-weight: 900; color: #fff;
+            text-transform: uppercase; text-shadow: 0 5px 0 #000; letter-spacing: 2px;
+            z-index: 520;
+        }
+        #name-left { left: 10%; }
+        #name-right { right: 10%; }
+
+        /* Wadah Tangan biar pas di tengah kiri/kanan */
+        .fighter-container {
+            position: absolute; top: 50%; transform: translateY(-50%);
+            font-size: 180px; transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        #box-left { left: 0; transform: translateY(-50%) translateX(-400px) scaleX(-1); }
+        #box-right { right: 0; transform: translateY(-50%) translateX(400px); }
+        
+        .vs-text {
+            position: absolute; left: 50%; top: 50%;
+            transform: translate(-50%, -50%) scale(5); opacity: 0;
+            font-size: 120px; font-weight: 900; font-style: italic; color: #f1c40f;
+            text-shadow: 5px 5px 0px #c0392b, -2px -2px 0px #fff;
+            transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.3s ease;
+            z-index: 510;
+        }
+
+        /* Trigger Animasi Maju Tabrakan */
+        .vs-screen.clash #box-left { transform: translateY(-50%) translateX(calc(50vw - 260px)) scaleX(-1) rotate(-10deg); animation: shake 0.1s infinite alternate; }
+        .vs-screen.clash #box-right { transform: translateY(-50%) translateX(calc(-50vw + 260px)) rotate(-10deg); animation: shake 0.1s infinite alternate; }
+        .vs-screen.clash .vs-text { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+
+        @keyframes shake {
+            0% { margin-top: 2px; }
+            100% { margin-top: -2px; }
+        }
+    </style>    
+</head>
+<body>
+
+    <div id="vs-arena" class="vs-screen">
+        <div id="name-left" class="vs-fighter-name">KAMU</div>
+        <div id="box-left" class="fighter-container">🪨</div>
+        
+        <div class="vs-text">VS</div>
+        
+        <div id="name-right" class="vs-fighter-name">LAWAN</div>
+        <div id="box-right" class="fighter-container">🪨</div>
+    </div>
+
+    <canvas id="bg-canvas"></canvas>
+
+    <audio id="sound-click" src="https://www.soundjay.com/buttons/sounds/button-16.mp3"></audio>
+    <audio id="sound-result" src="/menang.mp3"></audio>
+
+    <div id="live-scoreboard" class="scoreboard hidden">
+        <h4>📊 LIVE SCORE</h4>
+        <div id="score-list"></div>
+    </div>
+
+    <div id="result-popup" class="game-popup">
+        <div class="popup-box">
+            <h3>HASIL TANDE</h3>
+            <p id="popup-text">Siapa yang menang ya?</p>
+            <button class="btn-close-popup" onclick="tutupPopup()">LANJUT RONDE!</button>
+        </div>
+    </div>
+
+    <div class="container">
+        <div id="login-section" class="{% if show_game %}hidden{% endif %}">
+            <h2>🎮 ROOM MULTIPLAYER</h2>
+            <form action="/login" method="POST">
+                <input type="text" name="username" placeholder="Nickname Bebas Kamu" required>
+                <input type="text" name="password" placeholder="Buat / Masuk Kode Room" required>
+                <button type="submit" class="btn-login">MASUK ARENA</button>
+            </form>
+        </div>
+
+        <div id="game-section" class="{% if not show_game %}hidden{% endif %}">
+            <h2>ROOM: <span style="color:#00d2ff">{{ room }}</span></h2>
+            <p>Fighter: <span id="user-name" style="color:#f1c40f">{{ user }}</span>! <a href="/logout" class="btn-logout">Keluar</a></p>
+            <div class="timer" id="time">5</div>
+            <p>PILIH SENJATAMU:</p>
+            
+            <div class="btn-group">
+                <button class="btn-game" onclick="pilih('batu')">🪨</button>
+                <button class="btn-game" onclick="pilih('gunting')">✂️</button>
+                <button class="btn-game" onclick="pilih('kertas')">📄</button>
+            </div>
+
+            <p id="status">Lakasi pilih ey!</p>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('bg-canvas');
+        const ctx = canvas.getContext('2d');
+        let width = canvas.width = window.innerWidth;
+        let height = canvas.height = window.innerHeight;
+        const particles = [];
+        window.addEventListener('resize', () => { width = canvas.width = window.innerWidth; height = canvas.height = window.innerHeight; });
+
+        class Partikel3D {
+            constructor() {
+                this.x = Math.random() * width; this.y = Math.random() * height;
+                this.size = Math.random() * 2 + 1;
+                this.vx = (Math.random() - 0.5) * 0.8; this.vy = (Math.random() - 0.5) * 0.8;
+            }
+            update() {
+                this.x += this.vx; this.y += this.vy;
+                if (this.x < 0 || this.x > width) this.vx *= -1;
+                if (this.y < 0 || this.y > height) this.vy *= -1;
+            }
+            draw() { ctx.fillStyle = 'rgba(0, 210, 255, 0.7)'; ctx.beginPath(); ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2); ctx.fill(); }
+        }
+        for(let i=0; i<50; i++) { particles.push(new Partikel3D()); }
+        function animate() {
+            ctx.clearRect(0, 0, width, height);
+            ctx.fillStyle = '#1a1a2e'; ctx.fillRect(0, 0, width, height);
+            particles.forEach(p => { p.update(); p.draw(); });
+            requestAnimationFrame(animate);
+        }
+        animate();
+    </script>
+
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+    <script>
+        var currentUser = "{{ user }}";
+        var currentRoom = "{{ room }}";
+        var isGameStarted = "{{ show_game }}" === "True";
+        
+        var socket = io();
+        var timeLeft = 5;
+        var timerInter;
+        var sudahMemilih = false;
+
+        const emojiSenjata = { "batu": "🪨", "gunting": "✂️", "kertas": "📄" };
+
+        if (isGameStarted) {
+            document.getElementById('live-scoreboard').classList.remove('hidden');
+            socket.on('connect', function() {
+                socket.emit('join', {user: currentUser, room: currentRoom});
+                startTimer();
+            });
+        }
+
+        function startTimer() {
+            clearInterval(timerInter);
+            timerInter = setInterval(function() {
+                timeLeft--;
+                document.getElementById('time').innerText = timeLeft;
+                if (timeLeft <= 0) {
+                    clearInterval(timerInter);
+                    if (!sudahMemilih) { window.location.href = "/logout"; }
+                }
+            }, 1000);
+        }
+
+        function pilih(senjata) {
+            if (sudahMemilih) return;
+            sudahMemilih = true;
+            document.getElementById('sound-click').play().catch(e => console.log(e)); 
+            socket.emit('kirim_pilihan', {user: currentUser, room: currentRoom, pilihan: senjata});
+            document.getElementById('status').innerText = "Menunggu lawan memilih...";
+        }
+
+        socket.on('update_skor_awal', function(skor) { updateSkorTampilan(skor); });
+
+        // LOGIKA BARU SINKRONISASI EMOTICON ANIMASI CLASH
+        socket.on('hasil_akhir', function(data) {
+            clearInterval(timerInter);
+            
+            const vsArena = document.getElementById('vs-arena');
+            const boxLeft = document.getElementById('box-left');
+            const boxRight = document.getElementById('box-right');
+            const nameLeft = document.getElementById('name-left');
+            const nameRight = document.getElementById('name-right');
+
+            // Mengambil pilihan asli dari payload yang dikirim backend
+            let semuaPilihan = data.pilihan_players || {}; 
+            let pilihanSaya = semuaPilihan[currentUser] || "batu";
+            let pilihanLawan = "batu";
+            let namaLawan = "MENUNGGU LAWAN...";
+
+            // Cari tahu nickname lawan dan pilihannya
+            for (let namaUser in semuaPilihan) {
+                if (namaUser !== currentUser) {
+                    namaLawan = namaUser;
+                    pilihanLawan = semuaPilihan[namaUser];
+                }
+            }
+
+            // Tampilkan teks nama secara akurat di pojok atas screen
+            nameLeft.innerText = currentUser + " (KAMU)";
+            nameRight.innerText = namaLawan + " (LAWAN)";
+
+            // Pasang emoji berdasarkan pilihan asli yang tercatat di backend
+            boxLeft.innerText = emojiSenjata[pilihanSaya] || "🪨";
+            boxRight.innerText = emojiSenjata[pilihanLawan] || "🪨";
+
+            // Munculkan arena pertempuran
+            vsArena.classList.add('active');
+
+            // Jalankan guncangan bentrokan
+            setTimeout(() => {
+                vsArena.classList.add('clash');
+                document.getElementById('sound-result').play().catch(e => console.log(e)); 
+            }, 150);
+
+            // Tampilkan pengumuman teks setelah 2.5 detik adu jotos selesai
+            setTimeout(() => {
+                vsArena.classList.remove('clash', 'active');
+                document.getElementById('popup-text').innerHTML = data.pesan;
+                document.getElementById('result-popup').classList.add('show');
+                updateSkorTampilan(data.skor);
+            }, 2600);
+        });
+
+        function updateSkorTampilan(skor) {
+            var skorHTML = "";
+            for (var p in skor) {
+                skorHTML += "<p>👤 " + p + ": <span style='color:#00b894'>" + skor[p] + " Pts</span></p>";
+            }
+            document.getElementById('score-list').innerHTML = skorHTML;
+        }
+
+        function tutupPopup() {
+            document.getElementById('result-popup').classList.remove('show');
+            sudahMemilih = false;
+            timeLeft = 5;
+            document.getElementById('time').innerText = "5";
+            document.getElementById('status').innerText = "Ronde baru dimulai! Lakasi pilih ey!";
+            startTimer();
+        }
+    </script>
+</body>
+</html>
